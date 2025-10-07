@@ -1,0 +1,2014 @@
+openapi: 3.0.0
+info:
+  title: 8views CMS API - Live Documentation
+  description: |
+    **Live API Documentation for 8views Blog CMS**
+    
+    This is the complete, live API documentation for the 8views multi-tenant blog content management system. All endpoints documented here are **fully functional and ready for production use**.
+    
+    ## 🚀 Getting Started
+    
+    ### Authentication Methods
+    This API supports two authentication methods:
+    1. **JWT Bearer Token** - For user-based authentication
+    2. **API Key** - For programmatic access using client UUID
+    
+    ### Base URLs
+    - **Production**: `https://cmsapi.8views.net/api`
+    - **Development**: `http://localhost:3003/api`
+    
+    ### Quick Start Guide
+    1. Register a new client using `/auth/register-client`
+    2. Login to get a JWT token using `/auth/login`
+    3. Use the token in the `Authorization: Bearer <token>` header
+    4. Or use your client UUID as `x-api-key` header
+    
+    ## 📋 Available Resources
+    - **Authentication** - Client registration, user management, login
+    - **Posts** - Blog post creation, editing, publishing, categorization
+    - **Categories** - Content organization and taxonomy
+    - **Tags** - Content tagging system
+    - **Media** - File upload and management
+    - **Users** - User account management
+    
+    ## 🔧 Features
+    - Multi-tenant architecture with client isolation
+    - Full CRUD operations for all resources
+    - SEO metadata management
+    - Media file handling with CDN integration
+    - Pagination and filtering
+    - Comprehensive error handling
+    
+    For technical support, contact: satwik@8views.com
+    
+  version: 2.0.0
+  contact:
+    name: 8views Technical Support
+    email: satwik@8views.com
+    url: https://8views.com
+  license:
+    name: Proprietary
+    url: https://8views.com/terms
+
+servers:
+  - url: https://cmsapi.8views.net/api
+    description: 🟢 Production API Server (Live)
+  - url: http://localhost:3003/api
+    description: 🔧 Local Development Server
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        JWT Authorization header using the Bearer scheme.
+        
+        **How to get a token:**
+        1. Register a client using `/auth/register-client`
+        2. Login using `/auth/login` with admin credentials
+        3. Use the returned token in requests
+        
+        **Example:** `Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...`
+        
+    apiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+      description: |
+        Use your client UUID as an API key for programmatic access.
+        
+        **How to get your API key:**
+        1. Register a client using `/auth/register-client`
+        2. Use the returned `clientId` as your API key
+        
+        **Example:** `x-api-key: e3b2d763-1234-5678-9abc-def123456789`
+
+  responses:
+    UnauthorizedError:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+                example: "Authentication required. Please provide a Bearer token or an API key"
+    
+    ForbiddenError:
+      description: Access denied - insufficient permissions
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+                example: "Access denied. Only admin users can perform this action."
+    
+    ValidationError:
+      description: Invalid input data
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+                example: "Validation errors found"
+              errors:
+                type: array
+                items:
+                  type: string
+                example: ["Post title is required", "Meta description is required"]
+    
+    ServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success:
+                type: boolean
+                example: false
+              message:
+                type: string
+                example: "Internal server error"
+              error:
+                type: string
+                example: "Database connection failed"
+
+  schemas:
+    # Success Response Templates
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "Operation completed successfully"
+    
+    # Error Response Template
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: "Operation failed"
+        error:
+          type: string
+          example: "Detailed error message"
+          
+    # Client Schemas
+    ClientRegistration:
+      type: object
+      required:
+        - companyName
+        - contactName
+        - contactEmail
+        - subdomain
+        - adminUsername
+        - adminEmail
+        - adminPassword
+      properties:
+        companyName:
+          type: string
+          example: "Acme Inc."
+          description: "Your company or organization name"
+        contactName:
+          type: string
+          example: "John Smith"
+          description: "Primary contact person name"
+        contactEmail:
+          type: string
+          format: email
+          example: "john@acmeinc.com"
+          description: "Primary contact email address"
+        subdomain:
+          type: string
+          example: "acme"
+          description: "Unique subdomain identifier (alphanumeric, no spaces)"
+        adminUsername:
+          type: string
+          example: "admin"
+          description: "Username for the admin account"
+        adminEmail:
+          type: string
+          format: email
+          example: "admin@acmeinc.com"
+          description: "Email for the admin account"
+        adminPassword:
+          type: string
+          format: password
+          example: "securePassword123"
+          description: "Secure password for the admin account"
+    
+    ClientRegistrationResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessResponse'
+        - type: object
+          properties:
+            clientId:
+              type: string
+              format: uuid
+              example: "e3b2d763-1234-5678-9abc-def123456789"
+              description: "Your unique client ID - use this as API key"
+            userId:
+              type: string
+              format: uuid
+              example: "da9e1d2c-1234-5678-9abc-def123456789"
+              description: "Admin user ID"
+    
+    # User Authentication Schemas
+    UserLogin:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: "admin@acmeinc.com"
+          description: "User email address"
+        password:
+          type: string
+          format: password
+          example: "securePassword123"
+          description: "User password"
+    
+    LoginResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessResponse'
+        - type: object
+          properties:
+            token:
+              type: string
+              example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+              description: "JWT token for API authentication"
+            expiresIn:
+              type: integer
+              example: 14400
+              description: "Token expiration time in seconds (4 hours)"
+    
+    UserRegistration:
+      type: object
+      required:
+        - username
+        - email
+        - password
+      properties:
+        username:
+          type: string
+          example: "johndoe"
+          description: "Unique username"
+        email:
+          type: string
+          format: email
+          example: "john.doe@example.com"
+          description: "User email address"
+        password:
+          type: string
+          format: password
+          example: "securePassword123"
+          description: "Secure password"
+        role:
+          type: string
+          enum: [admin, author, editor, viewer]
+          default: viewer
+          example: "author"
+          description: "User role (only admins can assign roles)"
+    
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: "da9e1d2c-1234-5678-9abc-def123456789"
+        username:
+          type: string
+          example: "johndoe"
+        email:
+          type: string
+          format: email
+          example: "john.doe@example.com"
+        role:
+          type: string
+          enum: [admin, author, editor, viewer]
+          example: "author"
+        status:
+          type: string
+          enum: [active, inactive, suspended]
+          example: "active"
+        lastLogin:
+          type: string
+          format: date-time
+          nullable: true
+          example: "2025-05-25T10:30:00Z"
+        createdAt:
+          type: string
+          format: date-time
+          example: "2025-05-01T08:00:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2025-05-25T10:30:00Z"
+
+    # Post Schemas
+    Post:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        title:
+          type: string
+          example: "How to Build Modern APIs with Express.js"
+        slug:
+          type: string
+          example: "how-to-build-modern-apis-express"
+        excerpt:
+          type: string
+          example: "Learn the fundamentals of building scalable REST APIs with Express.js and Node.js"
+        status:
+          type: string
+          enum: [draft, published, archived]
+          example: "published"
+        publishedAt:
+          type: string
+          format: date-time
+          example: "2025-05-25T10:00:00Z"
+        featuredImage:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            spacesKey:
+              type: string
+            link:
+              type: string
+              format: uri
+            altText:
+              type: string
+        videoId:
+          type: string
+          example: "dQw4w9WgXcQ"
+          description: "YouTube video ID"
+        categories:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+                example: "Web Development"
+              slug:
+                type: string
+                example: "web-development"
+        tags:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+                example: "JavaScript"
+              slug:
+                type: string
+                example: "javascript"
+
+    PostCreateRequest:
+      type: object
+      required:
+        - postTitle
+        - postContent
+        - postExcerpt
+        - postStatus
+        - featuredMediaId
+        - seoMetadata
+      properties:
+        postTitle:
+          type: string
+          example: "10 Essential Node.js Libraries for Modern Development"
+          description: "The main title of your blog post"
+        postContent:
+          type: string
+          example: "<p>Building modern applications requires the right tools...</p>"
+          description: "Full HTML content of the blog post"
+        postExcerpt:
+          type: string
+          example: "Discover the most important Node.js libraries that every developer should know."
+          description: "Brief summary for post previews and SEO"
+        customSlug:
+          type: string
+          example: "essential-nodejs-libraries-2025"
+          description: "Custom URL slug (auto-generated if not provided)"
+        postStatus:
+          type: string
+          enum: [draft, published, archived]
+          example: "published"
+          description: "Publication status"
+        categories:
+          type: array
+          items:
+            type: string
+            format: uuid
+          example: ["550e8400-e29b-41d4-a716-446655440000"]
+          description: "Array of category UUIDs"
+        tags:
+          type: array
+          items:
+            type: string
+            format: uuid
+          example: ["7b5e8400-e29b-41d4-a716-446655449999"]
+          description: "Array of tag UUIDs"
+        youtubeVideoId:
+          type: string
+          example: "dQw4w9WgXcQ"
+          description: "YouTube video ID to embed"
+        featuredMediaId:
+          type: string
+          format: uuid
+          example: "550e8400-e29b-41d4-a716-446655440000"
+          description: "UUID of the featured image (required)"
+        allowIndexing:
+          type: boolean
+          default: true
+          description: "Allow search engines to index this post"
+        scheduledPublishDate:
+          type: string
+          format: date-time
+          example: "2025-06-01T10:00:00Z"
+          description: "Schedule post for future publication"
+        seoMetadata:
+          type: object
+          required:
+            - title
+            - description
+            - canonicalUrl
+          properties:
+            title:
+              type: string
+              example: "10 Essential Node.js Libraries for Modern Development | TechBlog"
+              description: "SEO meta title (required)"
+            description:
+              type: string
+              example: "Discover the top 10 Node.js libraries that will transform your development workflow in 2025."
+              description: "SEO meta description (required)"
+            canonicalUrl:
+              type: string
+              format: uri
+              example: "https://yourblog.com/essential-nodejs-libraries-2025"
+              description: "Canonical URL for SEO (required)"
+            focusKeyword:
+              type: string
+              example: "node.js libraries"
+              description: "Primary SEO keyword"
+
+    # Category Schemas
+    CategoryResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        name:
+          type: string
+          example: "Web Development"
+        slug:
+          type: string
+          example: "web-development"
+        description:
+          type: string
+          example: "Articles about modern web development practices"
+        postCount:
+          type: integer
+          example: 25
+          description: "Number of posts in this category"
+
+    CategoryCreateRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          example: "Machine Learning"
+          description: "Category display name"
+        slug:
+          type: string
+          example: "machine-learning"
+          description: "URL-friendly slug (auto-generated if not provided)"
+        description:
+          type: string
+          example: "Articles about AI and machine learning technologies"
+          description: "Optional category description"
+
+    # Tag Schemas
+    TagResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        name:
+          type: string
+          example: "React"
+        slug:
+          type: string
+          example: "react"
+        postCount:
+          type: integer
+          example: 15
+          description: "Number of posts with this tag"
+
+    TagCreateRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          example: "TypeScript"
+          description: "Tag display name"
+        slug:
+          type: string
+          example: "typescript"
+          description: "URL-friendly slug (auto-generated if not provided)"
+
+    # Media Schemas
+    MediaResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        fileName:
+          type: string
+          example: "blog-header-image.jpg"
+        spacesKey:
+          type: string
+          example: "/media/client-1/blog-header-image.jpg"
+        link:
+          type: string
+          format: uri
+          example: "https://cdn.8views.com/media/client-1/blog-header-image.jpg"
+          description: "Direct CDN URL for the file"
+        fileType:
+          type: string
+          example: "image/jpeg"
+        fileSize:
+          type: integer
+          example: 245760
+          description: "File size in bytes"
+        altText:
+          type: string
+          example: "Modern blog header with gradient background"
+        uploadedBy:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            username:
+              type: string
+              example: "admin"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    MediaUploadRequest:
+      type: object
+      required:
+        - fileName
+        - fileType
+      properties:
+        fileName:
+          type: string
+          example: "product-screenshot.png"
+          description: "Original filename"
+        fileType:
+          type: string
+          example: "image/png"
+          description: "MIME type of the file"
+        fileSize:
+          type: integer
+          example: 102400
+          description: "File size in bytes"
+        altText:
+          type: string
+          example: "Product dashboard screenshot showing analytics"
+          description: "Alt text for accessibility and SEO"
+
+tags:
+  - name: "🔐 Authentication"
+    description: |
+      **Client registration, user management, and authentication endpoints**
+      
+      Start here to set up your account and get API access.
+      
+  - name: "📝 Posts"
+    description: |
+      **Blog post management - create, edit, publish, and organize content**
+      
+      Full CRUD operations for blog posts with SEO optimization.
+      
+  - name: "📂 Categories"
+    description: |
+      **Content organization and taxonomy management**
+      
+      Organize your posts with hierarchical categories.
+      
+  - name: "🏷️ Tags"
+    description: |
+      **Content tagging system for improved discoverability**
+      
+      Tag your content for better organization and filtering.
+      
+  - name: "🖼️ Media"
+    description: |
+      **File upload and media management with CDN integration**
+      
+      Upload and manage images, videos, and other media files.
+      
+  - name: "👥 Users"
+    description: |
+      **User account management and role-based access control**
+      
+      Manage team members and their permissions.
+
+paths:
+  # Authentication Endpoints
+  /auth/register-client:
+    post:
+      tags: ["🔐 Authentication"]
+      summary: "🆕 Register New Client"
+      description: |
+        **Create a new client account with admin user**
+        
+        This is your first step to using the API. This endpoint:
+        - Creates a new client organization
+        - Sets up an admin user account
+        - Returns your client ID (use as API key)
+        
+        **After registration:**
+        1. Save your `clientId` - this is your API key
+        2. Use `/auth/login` to get a JWT token
+        3. Start creating content!
+        
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClientRegistration'
+            example:
+              companyName: "TechBlog Media"
+              contactName: "Sarah Johnson"
+              contactEmail: "sarah@techblog.com"
+              subdomain: "techblog"
+              adminUsername: "admin"
+              adminEmail: "admin@techblog.com"
+              adminPassword: "SecurePass123!"
+      responses:
+        '201':
+          description: "✅ Client created successfully"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientRegistrationResponse'
+              example:
+                success: true
+                message: "Client and admin user created successfully"
+                clientId: "e3b2d763-1234-5678-9abc-def123456789"
+                userId: "da9e1d2c-1234-5678-9abc-def123456789"
+        '400':
+          description: "❌ Validation error or subdomain already exists"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/login:
+    post:
+      tags: ["🔐 Authentication"]
+      summary: "🔑 User Login"
+      description: |
+        **Authenticate user and receive JWT token**
+        
+        Use this endpoint to get an authentication token for API access.
+        The token expires after 4 hours.
+        
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserLogin'
+            example:
+              email: "admin@techblog.com"
+              password: "SecurePass123!"
+      responses:
+        '200':
+          description: "✅ Login successful"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+              example:
+                success: true
+                message: "Logged in successfully"
+                token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                expiresIn: 14400
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          description: "❌ User not found"
+
+  /auth/register-user:
+    post:
+      tags: ["🔐 Authentication"]
+      summary: "👤 Register New User"
+      description: |
+        **Add new team member to your organization**
+        
+        Only admin users can register new users.
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRegistration'
+      responses:
+        '201':
+          description: "✅ User created successfully"
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  # Posts Endpoints
+  /posts:
+    get:
+      tags: ["📝 Posts"]
+      summary: "📋 Get All Posts"
+      description: |
+        **Retrieve paginated list of blog posts**
+        
+        Supports filtering by status and search terms.
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: page
+          in: query
+          description: "Page number (starts from 1)"
+          schema:
+            type: integer
+            default: 1
+            example: 1
+        - name: limit
+          in: query
+          description: "Number of posts per page (1-100)"
+          schema:
+            type: integer
+            default: 10
+            maximum: 100
+            example: 10
+        - name: status
+          in: query
+          description: "Filter by publication status"
+          schema:
+            type: string
+            enum: [draft, published, archived, all]
+            default: published
+            example: published
+        - name: search
+          in: query
+          description: "Search in title and content"
+          schema:
+            type: string
+            example: "javascript tutorial"
+      responses:
+        '200':
+          description: "✅ Posts retrieved successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalPosts:
+                    type: integer
+                    example: 45
+                  totalPages:
+                    type: integer
+                    example: 5
+                  page:
+                    type: integer
+                    example: 1
+                  limit:
+                    type: integer
+                    example: 10
+                  posts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Post'
+
+  /posts/upload:
+    post:
+      tags: ["📝 Posts"]
+      summary: "✍️ Create New Post"
+      description: |
+        **Create and publish a new blog post**
+        
+        This endpoint creates a complete blog post with:
+        - Content and metadata
+        - SEO optimization
+        - Category and tag associations
+        - Featured image
+        - Optional YouTube video embedding
+        
+        **Required fields:** title, content, excerpt, status, featuredMediaId, and complete SEO metadata.
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostCreateRequest'
+            example:
+              postTitle: "Complete Guide to REST API Design"
+              postContent: "<h2>Introduction</h2><p>REST APIs are the backbone of modern web applications...</p>"
+              postExcerpt: "Learn how to design robust and scalable REST APIs with best practices and real examples."
+              customSlug: "complete-guide-rest-api-design"
+              postStatus: "published"
+              categories: ["550e8400-e29b-41d4-a716-446655440000"]
+              tags: ["7b5e8400-e29b-41d4-a716-446655449999", "8b5e8400-e29b-41d4-a716-446655449998"]
+              featuredMediaId: "media-uuid-here"
+              allowIndexing: true
+              seoMetadata:
+                title: "Complete Guide to REST API Design | Developer Blog"
+                description: "Master REST API design with this comprehensive guide covering best practices, examples, and common pitfalls to avoid."
+                canonicalUrl: "https://yourblog.com/complete-guide-rest-api-design"
+                focusKeyword: "REST API design"
+      responses:
+        '201':
+          description: "✅ Post created successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Blog post uploaded successfully"
+                  post:
+                    $ref: '#/components/schemas/Post'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+  /posts/slug/{slug}:
+    get:
+      tags: ["📝 Posts"]
+      summary: "🔍 Get Post by Slug"
+      description: |
+        **Retrieve a specific published post by its URL slug**
+        
+        Returns the complete post with all metadata, categories, tags, and SEO information.
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          description: "URL slug of the post"
+          schema:
+            type: string
+            example: "complete-guide-rest-api-design"
+      responses:
+        '200':
+          description: "✅ Post retrieved successfully"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Post'
+                  - type: object
+                    properties:
+                      content:
+                        type: string
+                        example: "<h2>Introduction</h2><p>REST APIs are...</p>"
+                      metaTitle:
+                        type: string
+                        example: "Complete Guide to REST API Design | Developer Blog"
+                      metaDescription:
+                        type: string
+                        example: "Master REST API design with this comprehensive guide..."
+        '404':
+          description: "❌ Post not found"
+
+  # Categories Endpoints
+  /categories:
+    get:
+      tags: ["📂 Categories"]
+      summary: "📂 Get All Categories"
+      description: |
+        **Retrieve all categories with post counts**
+        
+        Returns a list of all categories for your client with the number of posts in each category.
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      responses:
+        '200':
+          description: "✅ Categories retrieved successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  categories:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CategoryResponse'
+
+  /categories/add:
+    post:
+      tags: ["📂 Categories"]
+      summary: "➕ Create New Category"
+      description: |
+        **Create a new content category**
+        
+        Categories help organize your content and improve navigation.
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryCreateRequest'
+            example:
+              name: "API Development"
+              description: "Articles about building and designing APIs"
+      responses:
+        '201':
+          description: "✅ Category created successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Category created successfully"
+                  category:
+                    $ref: '#/components/schemas/CategoryResponse'
+
+  # Tags Endpoints
+  /tags:
+    get:
+      tags: ["🏷️ Tags"]
+      summary: "🏷️ Get All Tags"
+      description: |
+        **Retrieve all tags with pagination and post counts**
+        
+        Tags provide detailed content classification beyond categories.
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+            maximum: 100
+      responses:
+        '200':
+          description: "✅ Tags retrieved successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  tags:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TagResponse'
+                  pagination:
+                    type: object
+                    properties:
+                      total:
+                        type: integer
+                        example: 45
+                      totalPages:
+                        type: integer
+                        example: 5
+                      currentPage:
+                        type: integer
+                        example: 1
+                      limit:
+                        type: integer
+                        example: 10
+
+  /tags/add:
+    post:
+      tags: ["🏷️ Tags"]
+      summary: "🏷️ Create New Tag"
+      description: |
+        **Create a new content tag**
+        
+        Tags help with content discovery and detailed categorization.
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TagCreateRequest'
+            example:
+              name: "Node.js"
+      responses:
+        '201':
+          description: "✅ Tag created successfully"
+
+  # Media Endpoints
+  /media:
+    get:
+      tags: ["🖼️ Media"]
+      summary: "🖼️ Get All Media Files"
+      description: |
+        **Retrieve paginated list of uploaded media files**
+        
+        Returns all media files with CDN URLs, metadata, and filtering options.
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: page
+          in: query
+          description: "Page number for pagination"
+          schema:
+            type: integer
+            default: 1
+            example: 1
+        - name: limit
+          in: query
+          description: "Number of items per page (1-100)"
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+            example: 20
+        - name: fileType
+          in: query
+          description: "Filter by file type (e.g., 'image', 'video')"
+          schema:
+            type: string
+            example: "image"
+        - name: search
+          in: query
+          description: "Search by filename or alt text"
+          schema:
+            type: string
+            example: "blog header"
+      responses:
+        '200':
+          description: "✅ Media files retrieved successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  page:
+                    type: integer
+                    example: 1
+                  limit:
+                    type: integer
+                    example: 20
+                  totalItems:
+                    type: integer
+                    example: 87
+                  totalPages:
+                    type: integer
+                    example: 5
+                  media:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MediaResponse'
+
+  /media/upload:
+    post:
+      tags: ["🖼️ Media"]
+      summary: "📤 Upload Media File"
+      description: |
+        **Upload a new media file to CDN**
+        
+        Uploads files to DigitalOcean Spaces CDN and creates a media record.
+        Supports images, videos, documents, and other file types.
+        
+        **Process:**
+        1. Upload file using multipart/form-data
+        2. File is stored on CDN
+        3. Media record created in database
+        4. Returns CDN URL and media ID
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+                - fileName
+                - fileType
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: "The actual file to upload"
+                fileName:
+                  type: string
+                  example: "blog-hero-image.jpg"
+                  description: "Original filename"
+                fileType:
+                  type: string
+                  example: "image/jpeg"
+                  description: "MIME type"
+                fileSize:
+                  type: integer
+                  example: 524288
+                  description: "File size in bytes"
+                altText:
+                  type: string
+                  example: "Hero image showing modern web development workspace"
+                  description: "Alt text for accessibility"
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MediaUploadRequest'
+            example:
+              fileName: "api-documentation-screenshot.png"
+              fileType: "image/png"
+              fileSize: 245760
+              altText: "Screenshot of API documentation interface"
+      responses:
+        '201':
+          description: "✅ Media uploaded successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Media uploaded successfully"
+                  media:
+                    allOf:
+                      - $ref: '#/components/schemas/MediaResponse'
+                      - type: object
+                        properties:
+                          cdnUrl:
+                            type: string
+                            format: uri
+                            example: "https://8views-org-docs.blr1.digitaloceanspaces.com/management-suite/abc123-1234567890.jpg"
+                            description: "Direct CDN URL for immediate use"
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+  /media/{mediaId}:
+    get:
+      tags: ["🖼️ Media"]
+      summary: "🔍 Get Media by ID"
+      description: |
+        **Retrieve specific media file details**
+        
+        Returns complete metadata for a media file including CDN URLs.
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          description: "Media UUID"
+          schema:
+            type: string
+            format: uuid
+            example: "550e8400-e29b-41d4-a716-446655440000"
+      responses:
+        '200':
+          description: "✅ Media retrieved successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  media:
+                    $ref: '#/components/schemas/MediaResponse'
+        '404':
+          description: "❌ Media not found"
+
+    delete:
+      tags: ["🖼️ Media"]
+      summary: "🗑️ Delete Media File"
+      description: |
+        **Delete media file from CDN and database**
+        
+        ⚠️ **Warning:** This action cannot be undone!
+        
+        - Removes file from CDN
+        - Deletes database record
+        - Fails if media is used in published posts
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          description: "Media UUID to delete"
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: "✅ Media deleted successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Media deleted successfully"
+                  mediaId:
+                    type: string
+                    format: uuid
+                    example: "550e8400-e29b-41d4-a716-446655440000"
+        '400':
+          description: "❌ Cannot delete - media is in use"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: "Cannot delete media that is currently used as featured image in posts"
+                  postsCount:
+                    type: integer
+                    example: 3
+
+  # User Management Endpoints
+  /users:
+    get:
+      tags: ["👥 Users"]
+      summary: "👥 Get All Users"
+      description: |
+        **Retrieve all users in your organization**
+        
+        Only admin users can access this endpoint.
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      responses:
+        '200':
+          description: "✅ Users retrieved successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  users:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UserResponse'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /users/{userId}:
+    get:
+      tags: ["👥 Users"]
+      summary: "👤 Get User by ID"
+      description: |
+        **Retrieve specific user details**
+        
+        Users can view their own profile, admins can view any user.
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: "User UUID"
+          schema:
+            type: string
+            format: uuid
+            example: "da9e1d2c-1234-5678-9abc-def123456789"
+      responses:
+        '200':
+          description: "✅ User retrieved successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  user:
+                    $ref: '#/components/schemas/UserResponse'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          description: "❌ User not found"
+
+    put:
+      tags: ["👥 Users"]
+      summary: "✏️ Update User"
+      description: |
+        **Update user account details**
+        
+        - Users can edit their own profile
+        - Admins can edit any user
+        - Only admins can change roles and status
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: "User UUID to update"
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                  example: "john_doe_updated"
+                email:
+                  type: string
+                  format: email
+                  example: "john.doe.new@example.com"
+                password:
+                  type: string
+                  format: password
+                  example: "NewSecurePassword123!"
+                  description: "Leave empty to keep current password"
+                role:
+                  type: string
+                  enum: [admin, author, editor, viewer]
+                  example: "editor"
+                  description: "Admin only - change user role"
+                status:
+                  type: string
+                  enum: [active, inactive, suspended]
+                  example: "active"
+                  description: "Admin only - change user status"
+            example:
+              username: "john_senior_dev"
+              email: "john.senior@example.com"
+              role: "author"
+      responses:
+        '200':
+          description: "✅ User updated successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "User updated successfully"
+                  user:
+                    $ref: '#/components/schemas/UserResponse'
+        '400':
+          description: "❌ Email already in use or validation error"
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+    delete:
+      tags: ["👥 Users"]
+      summary: "🗑️ Delete User"
+      description: |
+        **Delete user account**
+        
+        ⚠️ **Admin only operation**
+        - Cannot delete your own account
+        - User's content remains but becomes unassigned
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: "User UUID to delete"
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: "✅ User deleted successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "User deleted successfully"
+                  userId:
+                    type: string
+                    format: uuid
+                    example: "da9e1d2c-1234-5678-9abc-def123456789"
+        '400':
+          description: "❌ Cannot delete own account"
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  # Additional Post Endpoints
+  /posts/category/{categorySlug}:
+    get:
+      tags: ["📝 Posts"]
+      summary: "📂 Get Posts by Category"
+      description: |
+        **Retrieve all posts in a specific category**
+        
+        Returns paginated posts filtered by category with full metadata.
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: categorySlug
+          in: path
+          required: true
+          description: "Category slug"
+          schema:
+            type: string
+            example: "web-development"
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [draft, published, archived]
+            default: published
+      responses:
+        '200':
+          description: "✅ Category posts retrieved successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  page:
+                    type: integer
+                    example: 1
+                  limit:
+                    type: integer
+                    example: 10
+                  totalCount:
+                    type: integer
+                    example: 25
+                  totalPages:
+                    type: integer
+                    example: 3
+                  categoryName:
+                    type: string
+                    example: "Web Development"
+                  categorySlug:
+                    type: string
+                    example: "web-development"
+                  categoryId:
+                    type: string
+                    format: uuid
+                    example: "550e8400-e29b-41d4-a716-446655440000"
+                  categoryDescription:
+                    type: string
+                    example: "Articles about modern web development"
+                  posts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Post'
+        '404':
+          description: "❌ Category not found"
+
+  /posts/tag/{tagSlug}:
+    get:
+      tags: ["📝 Posts"]
+      summary: "🏷️ Get Posts by Tag"
+      description: |
+        **Retrieve all posts with a specific tag**
+        
+        Returns paginated posts filtered by tag.
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: tagSlug
+          in: path
+          required: true
+          description: "Tag slug"
+          schema:
+            type: string
+            example: "javascript"
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [draft, published, archived]
+            default: published
+      responses:
+        '200':
+          description: "✅ Tagged posts retrieved successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalPosts:
+                    type: integer
+                    example: 15
+                  page:
+                    type: integer
+                    example: 1
+                  limit:
+                    type: integer
+                    example: 10
+                  totalPages:
+                    type: integer
+                    example: 2
+                  tagName:
+                    type: string
+                    example: "JavaScript"
+                  tagSlug:
+                    type: string
+                    example: "javascript"
+                  tagId:
+                    type: string
+                    format: uuid
+                    example: "7b5e8400-e29b-41d4-a716-446655449999"
+                  posts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Post'
+        '404':
+          description: "❌ Tag not found"
+
+  /posts/{postId}:
+    put:
+      tags: ["📝 Posts"]
+      summary: "✏️ Update Post"
+      description: |
+        **Update existing blog post**
+        
+        Supports partial updates - only send fields you want to change.
+        Maintains all relationships and SEO data.
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          description: "Post UUID to update"
+          schema:
+            type: string
+            format: uuid
+            example: "550e8400-e29b-41d4-a716-446655440000"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  example: "Updated: Complete Guide to REST API Design"
+                content:
+                  type: string
+                  example: "<h2>Updated Introduction</h2><p>REST APIs have evolved...</p>"
+                excerpt:
+                  type: string
+                  example: "An updated and comprehensive guide to modern REST API design."
+                customSlug:
+                  type: string
+                  example: "updated-complete-guide-rest-api-design"
+                status:
+                  type: string
+                  enum: [draft, published, archived]
+                  example: "published"
+                categories:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  example: ["550e8400-e29b-41d4-a716-446655440000"]
+                tags:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  example: ["7b5e8400-e29b-41d4-a716-446655449999"]
+                featuredImage:
+                  type: string
+                  format: uuid
+                  example: "media-uuid-here"
+                  description: "UUID of new featured image"
+                videoId:
+                  type: string
+                  example: "new-youtube-video-id"
+                allowIndexing:
+                  type: boolean
+                  example: true
+                scheduledPublishDate:
+                  type: string
+                  format: date-time
+                  example: "2025-06-15T10:00:00Z"
+                metaTitle:
+                  type: string
+                  example: "Updated Complete Guide to REST API Design | Dev Blog"
+                metaDescription:
+                  type: string
+                  example: "An updated comprehensive guide covering modern REST API design patterns and best practices."
+                canonicalUrl:
+                  type: string
+                  format: uri
+                  example: "https://yourblog.com/updated-complete-guide-rest-api-design"
+                focusKeyword:
+                  type: string
+                  example: "modern REST API design"
+            example:
+              title: "Advanced REST API Design Patterns"
+              status: "published"
+              metaTitle: "Advanced REST API Design Patterns | Developer Guide"
+              metaDescription: "Learn advanced patterns and techniques for designing scalable REST APIs."
+      responses:
+        '200':
+          description: "✅ Post updated successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Blog post updated successfully"
+                  post:
+                    $ref: '#/components/schemas/Post'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          description: "❌ Post not found"
+
+    delete:
+      tags: ["📝 Posts"]
+      summary: "🗑️ Delete Post"
+      description: |
+        **Permanently delete a blog post**
+        
+        ⚠️ **Warning:** This action cannot be undone!
+        
+        - Removes post and all associations
+        - Deletes SEO data
+        - Removes category/tag relationships
+        - Media files are not deleted
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          description: "Post UUID to delete"
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: "✅ Post deleted successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Post deleted successfully"
+                  postId:
+                    type: string
+                    format: uuid
+                    example: "550e8400-e29b-41d4-a716-446655440000"
+        '404':
+          description: "❌ Post not found"
+
+  # Additional Category Endpoints  
+  /categories/{categoryId}:
+    get:
+      tags: ["📂 Categories"]
+      summary: "🔍 Get Category by ID"
+      description: |
+        **Retrieve specific category details**
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: categoryId
+          in: path
+          required: true
+          description: "Category UUID"
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: "✅ Category retrieved successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  category:
+                    $ref: '#/components/schemas/CategoryResponse'
+        '404':
+          description: "❌ Category not found"
+
+    put:
+      tags: ["📂 Categories"]
+      summary: "✏️ Update Category"
+      description: |
+        **Update category details**
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: categoryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryCreateRequest'
+      responses:
+        '200':
+          description: "✅ Category updated successfully"
+
+    delete:
+      tags: ["📂 Categories"]
+      summary: "🗑️ Delete Category"
+      description: |
+        **Delete a category**
+        
+        ⚠️ Fails if category is used in any posts.
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: categoryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: "✅ Category deleted successfully"
+        '400':
+          description: "❌ Cannot delete - category is in use"
+
+  # Additional Tag Endpoints
+  /tags/{tagId}:
+    get:
+      tags: ["🏷️ Tags"]
+      summary: "🔍 Get Tag by ID"
+      description: |
+        **Retrieve specific tag details**
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: tagId
+          in: path
+          required: true
+          description: "Tag UUID"
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: "✅ Tag retrieved successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  tag:
+                    $ref: '#/components/schemas/TagResponse'
+        '404':
+          description: "❌ Tag not found"
+
+    put:
+      tags: ["🏷️ Tags"]
+      summary: "✏️ Update Tag"
+      description: |
+        **Update tag details**
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: tagId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TagCreateRequest'
+      responses:
+        '200':
+          description: "✅ Tag updated successfully"
+
+    delete:
+      tags: ["🏷️ Tags"]
+      summary: "🗑️ Delete Tag"
+      description: |
+        **Delete a tag**
+        
+        ⚠️ Fails if tag is used in any posts.
+        
+      security:
+        - bearerAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: tagId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: "✅ Tag deleted successfully"
+        '400':
+          description: "❌ Cannot delete - tag is in use"
+
+# 📊 Status Tracking
+x-readme:
+  explorer-enabled: true
+  proxy-enabled: true
+  samples-enabled: true
+  
+# 🔗 External Documentation
+externalDocs:
+  description: "Visit 8views for more information"
+  url: "https://8views.com"
